@@ -203,6 +203,31 @@ The script retries failed POSTs up to 3 times with exponential back-off (1s → 
 
 ---
 
+## Dashboard Login
+
+Every API route (and the `/snapshots`, `/enrolled-photos` images) needs a login, except `/healthz`.
+
+| Role | Can do |
+|------|--------|
+| `admin` | Everything, including enrolling and deleting staff |
+| `hr` | View attendance, reports, AI search; approve/reject flagged reviews |
+
+**Setup (once):**
+1. Put a random `AUTH_SECRET` in `.env` — the API refuses to start without it:
+   ```powershell
+   python -c "import secrets; print(secrets.token_hex(32))"
+   ```
+2. Create the first admin (prompts for a password, min 10 chars):
+   ```powershell
+   cd backend-api
+   ..\.venv\Scripts\python.exe create_user.py admin --role admin
+   ```
+   Re-run with the same username to reset a password.
+
+The session is an HttpOnly cookie valid for 12 hours. The dashboard calls the API through the Vite proxy (same origin), so open it at `http://localhost:5173`. When serving over HTTPS, set `COOKIE_SECURE=true`. Five wrong passwords lock that username for 5 minutes.
+
+---
+
 ## Useful Commands
 
 ```powershell

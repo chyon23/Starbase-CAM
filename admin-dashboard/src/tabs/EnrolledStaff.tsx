@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Employee, BRANCHES } from '../types'
 
-const API = 'http://localhost:8000'
+const API = '' // same-origin via Vite proxy so the login cookie is sent
 
 interface EnrolledStaffProps {
   onGoToEnroll: () => void

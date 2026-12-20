@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { BRANCHES } from '../types'
 
-const API = 'http://localhost:8000'
+const API = '' // same-origin via Vite proxy so the login cookie is sent
 
 function today() {
   return new Date().toISOString().slice(0, 10)

@@ -39,3 +39,11 @@ ERP_DRY_RUN: bool = _as_bool(os.getenv("ERP_DRY_RUN", "true"), default=True)
 CAMERA_ID: str = os.getenv("CAMERA_ID", "starbase_entrance_01")
 BRANCH_NAME: str = os.getenv("BRANCH_NAME", "Starbase Dhaka")
 
+
+# Dashboard login – signs session cookies. Generate with:
+#   python -c "import secrets; print(secrets.token_hex(32))"
+AUTH_SECRET: str = os.getenv("AUTH_SECRET", "")
+if len(AUTH_SECRET) < 32:
+    raise RuntimeError("AUTH_SECRET missing or too short in .env (need 32+ chars)")
+# Set true when the dashboard is served over HTTPS
+COOKIE_SECURE: bool = _as_bool(os.getenv("COOKIE_SECURE", "false"))

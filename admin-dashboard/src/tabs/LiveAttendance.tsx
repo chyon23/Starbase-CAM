@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { AttendanceRecord, BRANCHES } from '../types'
 
-const API = 'http://localhost:8000'
+const API = '' // same-origin via Vite proxy so the login cookie is sent
 const POLL_MS = 4000
 
 function fmt(iso: string | null) {

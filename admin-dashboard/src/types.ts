@@ -1,5 +1,10 @@
 // Shared TypeScript types for the dashboard
 
+export interface SessionUser {
+  username: string
+  role: 'admin' | 'hr'
+}
+
 export interface AttendanceRecord {
   erp_emp_code: string
   full_name: string

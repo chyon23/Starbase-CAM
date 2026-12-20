@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { BRANCHES, Branch } from '../types'
 
-const API = 'http://localhost:8000'
+const API = '' // same-origin via Vite proxy so the login cookie is sent
 
 const ANGLE_PROMPTS = [
   '1. Front — look straight at the camera',

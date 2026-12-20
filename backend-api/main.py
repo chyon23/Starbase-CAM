@@ -9,6 +9,10 @@ Endpoints:
   GET  /api/reviews/pending          – Pending flagged reviews
   POST /api/reviews/{id}/resolve     – Approve or reject a flagged review
   Static: /snapshots/*               – Serve data/flagged_captures/
+  POST /api/auth/login | /logout, GET /api/auth/me – dashboard session (cookie)
+
+All routes except /healthz and login/logout require a session; enroll and
+employee delete require role=admin.
 """
 
 import csv
@@ -23,14 +27,18 @@ from typing import Literal, Optional
 import cv2
 import numpy as np
 import psycopg2
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+import time
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from insightface.app import FaceAnalysis
+from pydantic import BaseModel
 
-from config import INFERENCE_DEVICE
-from database import get_conn
+from auth import COOKIE_NAME, TOKEN_TTL_SECONDS, make_token, read_token, verify_password
+from config import COOKIE_SECURE, INFERENCE_DEVICE
+from database import ensure_users_table, get_conn
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -102,6 +110,7 @@ def _get_search_clip():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _face_app, _search_clip
+    ensure_users_table()
     _face_app = _load_face_app()
     _search_clip = _get_search_clip()
     yield
@@ -122,6 +131,89 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# ---------------------------------------------------------------------------
+# Auth – every /api, /snapshots and /enrolled-photos request needs a session
+# ---------------------------------------------------------------------------
+PUBLIC_PATHS = {"/healthz", "/api/auth/login", "/api/auth/logout"}
+
+
+def _is_admin_only(method: str, path: str) -> bool:
+    return (method == "POST" and path == "/api/enroll") or (
+        method == "DELETE" and path.startswith("/api/employees/")
+    )
+
+
+@app.middleware("http")
+async def require_login(request: Request, call_next):
+    path = request.url.path
+    if request.method == "OPTIONS" or path in PUBLIC_PATHS:
+        return await call_next(request)
+    user = read_token(request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return JSONResponse({"detail": "Not logged in"}, status_code=401)
+    if _is_admin_only(request.method, path) and user["role"] != "admin":
+        return JSONResponse({"detail": "Admin only"}, status_code=403)
+    request.state.user = user
+    response = await call_next(request)
+    # Face photos / personal data must not linger in a shared PC's browser cache after logout
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+# shortcut: in-memory, per-process login throttle; move to Redis if the API runs multiple workers
+_failed_logins: dict[str, list[float]] = {}
+MAX_FAILS, LOCK_SECONDS = 5, 300
+
+
+class LoginBody(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/api/auth/login")
+def login(body: LoginBody):
+    key = body.username.strip().lower()
+    now = time.time()
+    recent = [t for t in _failed_logins.get(key, []) if now - t < LOCK_SECONDS]
+    if len(recent) >= MAX_FAILS:
+        raise HTTPException(status_code=429, detail="Too many attempts, try again in 5 minutes")
+
+    conn = get_conn()
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, username, password_hash, role FROM dashboard_users "
+            "WHERE lower(username) = %s AND is_active = TRUE",
+            (key,),
+        )
+        row = cur.fetchone()
+    conn.close()
+
+    if row is None or not verify_password(body.password, row[2]):
+        _failed_logins[key] = recent + [now]
+        raise HTTPException(status_code=401, detail="Wrong username or password")
+
+    _failed_logins.pop(key, None)
+    resp = JSONResponse({"username": row[1], "role": row[3]})
+    resp.set_cookie(
+        COOKIE_NAME, make_token(row[0], row[1], row[3]),
+        max_age=TOKEN_TTL_SECONDS, httponly=True, samesite="strict", secure=COOKIE_SECURE,
+    )
+    return resp
+
+
+@app.post("/api/auth/logout")
+def logout():
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(COOKIE_NAME)
+    return resp
+
+
+@app.get("/api/auth/me")
+def me(request: Request):
+    u = request.state.user
+    return {"username": u["usr"], "role": u["role"]}
+
 
 # Static files for flagged captures and enrolled photos
 app.mount("/snapshots", StaticFiles(directory=str(FLAGGED_DIR)), name="snapshots")

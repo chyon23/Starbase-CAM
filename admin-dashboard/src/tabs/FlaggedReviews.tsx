@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { FlaggedReview } from '../types'
 
-const API = 'http://localhost:8000'
+const API = '' // same-origin via Vite proxy so the login cookie is sent
 
 function ConfidenceBadge({ value }: { value: number }) {
   const pct = Math.round(value * 100)

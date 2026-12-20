@@ -17,6 +17,17 @@ CREATE TABLE IF NOT EXISTS employees (
 );
 
 
+-- ── Table: dashboard_users (admin dashboard login) ─────────────────
+CREATE TABLE IF NOT EXISTS dashboard_users (
+    id            SERIAL PRIMARY KEY,
+    username      VARCHAR(60)  UNIQUE NOT NULL,
+    password_hash TEXT         NOT NULL,
+    role          VARCHAR(10)  NOT NULL CHECK (role IN ('admin', 'hr')),
+    is_active     BOOLEAN      DEFAULT TRUE,
+    created_at    TIMESTAMPTZ  DEFAULT NOW()
+);
+
+
 -- ── Table: face_embeddings ───────────────────────────────────────
 CREATE TABLE IF NOT EXISTS face_embeddings (
     id          SERIAL PRIMARY KEY,

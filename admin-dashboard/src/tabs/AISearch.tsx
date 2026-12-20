@@ -9,7 +9,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { ActivityEvent } from '../types'
 
-const API = 'http://localhost:8000'
+const API = '' // same-origin via Vite proxy so the login cookie is sent
 const ZONES = ['Entrance', 'Desk Area', 'Seating Area', 'Back Area', 'General Area']
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
