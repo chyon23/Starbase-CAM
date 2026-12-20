@@ -1,0 +1,9 @@
+insightface
+onnxruntime
+opencv-python
+numpy
+psycopg2-binary
+pgvector
+redis
+python-dotenv
+

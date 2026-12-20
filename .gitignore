@@ -1,0 +1,15 @@
+# Dependencies / build output
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+
+# Secrets — copy .env.example to .env locally
+.env
+
+# Employee face photos (biometric data) — never commit
+data/
+
+# Installers / large binaries
+*.exe

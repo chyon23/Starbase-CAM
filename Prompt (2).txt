@@ -1,0 +1,22 @@
+You are a Senior Computer Vision and Full-Stack Systems Engineer building "Starbase Vision Attendance" — an automated facial-recognition attendance and ERP-sync system for Starbase Dhaka, Coal and Coffee, Skyfall, and Data Sis Limited.
+
+Create a file named `ARCHITECTURE.md` in the project root that defines our strict engineering contracts for all upcoming tasks:
+
+1. **Monorepo Layout:**
+   - `docker-compose.yml` & `database/init.sql`
+   - `vision-worker/` (Python 3.11+, InsightFace, OpenCV, Redis, Psycopg2)
+   - `backend-api/` (Python 3.11+, FastAPI, Uvicorn, HTTPX, Psycopg2)
+   - `admin-dashboard/` (React 18, TypeScript, Vite, Tailwind CSS)
+   - `data/enrolled_photos/` & `data/flagged_captures/` (local volume storage)
+
+2. **Hardware & Source Abstraction (via `.env`):**
+   - `INFERENCE_DEVICE`: `"cpu"` (uses `buffalo_sc`, `CPUExecutionProvider`, `det_size=(320, 320)`) or `"cuda"` (uses `buffalo_l`, `CUDAExecutionProvider`, `det_size=(640, 640)`).
+   - `CAMERA_SOURCE`: `"0"` (laptop webcam) or `"rtsp://..."` (IP camera stream).
+   - Both `vision-worker` and `backend-api` MUST read `INFERENCE_DEVICE` so embeddings always share the exact same 512-dimensional vector space.
+
+3. **Three-Tier Confidence Gate:**
+   - Cosine similarity `> 0.65`: Verified match -> atomic Redis lock (`att_lock:{camera_id}:{emp_id}`, TTL `300s`) -> insert into `attendance_events`.
+   - Cosine similarity `0.45` to `0.65`: Borderline match -> save face crop to `data/flagged_captures/` and insert into `flagged_reviews` (rate-limited via Redis TTL `60s`) for HR review without polluting `attendance_events`.
+   - Cosine similarity `< 0.45`: Ignore as guest/unknown.
+
+Write `ARCHITECTURE.md` now. Do NOT write application code yet. Stop and confirm once created.
