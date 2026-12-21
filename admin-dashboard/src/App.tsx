@@ -28,6 +28,9 @@ export default function App() {
       .then(setUser)
       .catch(() => setUser(null))
       .finally(() => setChecking(false))
+    const expired = () => setUser(null)
+    window.addEventListener('auth:expired', expired)
+    return () => window.removeEventListener('auth:expired', expired)
   }, [])
 
   const logout = async () => {
@@ -93,7 +96,7 @@ export default function App() {
       {/* Content */}
       <main className="flex-1 p-6">
         {activeTab === 'attendance' && <LiveAttendance />}
-        {activeTab === 'staff' && <EnrolledStaff onGoToEnroll={() => setActiveTab('enrollment')} />}
+        {activeTab === 'staff' && <EnrolledStaff onGoToEnroll={() => setActiveTab('enrollment')} isAdmin={user.role === 'admin'} />}
         {activeTab === 'enrollment' && user.role === 'admin' && <StaffEnrollment />}
         {activeTab === 'reviews' && <FlaggedReviews />}
         {activeTab === 'ai-search' && <AISearch />}

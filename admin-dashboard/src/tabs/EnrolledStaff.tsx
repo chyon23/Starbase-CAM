@@ -8,9 +8,10 @@ const API = '' // same-origin via Vite proxy so the login cookie is sent
 
 interface EnrolledStaffProps {
   onGoToEnroll: () => void
+  isAdmin: boolean
 }
 
-export default function EnrolledStaff({ onGoToEnroll }: EnrolledStaffProps) {
+export default function EnrolledStaff({ onGoToEnroll, isAdmin }: EnrolledStaffProps) {
   const [employees, setEmployees] = useState<Employee[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -74,12 +75,12 @@ export default function EnrolledStaff({ onGoToEnroll }: EnrolledStaffProps) {
             View, search, and manage all staff registered in the face recognition database.
           </p>
         </div>
-        <button
+        {isAdmin && <button
           onClick={onGoToEnroll}
           className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition-colors shadow-lg shadow-blue-900/30 self-start sm:self-auto"
         >
           <span>➕</span> Enroll New Employee
-        </button>
+        </button>}
       </div>
 
       {/* Filter Toolbar */}
@@ -142,7 +143,7 @@ export default function EnrolledStaff({ onGoToEnroll }: EnrolledStaffProps) {
               ? 'No enrolled employees match your current search criteria.'
               : 'No employees have been enrolled yet. Click the button below to register the first employee.'}
           </p>
-          {!search && !branchFilter && (
+          {isAdmin && !search && !branchFilter && (
             <button
               onClick={onGoToEnroll}
               className="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-medium transition-colors"
@@ -227,14 +228,14 @@ export default function EnrolledStaff({ onGoToEnroll }: EnrolledStaffProps) {
                 <span className="text-[11px] text-gray-500">
                   ID #{emp.id}
                 </span>
-                <button
+                {isAdmin && <button
                   onClick={() => handleDelete(emp)}
                   disabled={deletingId === emp.id}
                   className="text-xs text-red-400 hover:text-red-300 hover:bg-red-950/40 px-2.5 py-1 rounded transition-colors disabled:opacity-50"
                   title="Remove employee from face database"
                 >
                   {deletingId === emp.id ? 'Deleting...' : '🗑️ Delete'}
-                </button>
+                </button>}
               </div>
             </div>
           ))}
