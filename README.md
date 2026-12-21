@@ -179,6 +179,19 @@ The script retries failed POSTs up to 3 times with exponential back-off (1s → 
 
 ---
 
+### Anti-spoofing (liveness)
+
+Before the gate, every face goes through `vision-worker/liveness.py` (model `models/antispoof_minifas_int8.onnx`, from [facenox/face-antispoof-onnx](https://github.com/facenox/face-antispoof-onnx), Apache-2.0, ~600 KB, CPU). A face that looks like a printed photo or a phone screen is ignored — no attendance, no review — and logged as `🛑 Spoof suspected`.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `LIVENESS_ENABLED` | `true` | `false` turns the check off |
+| `LIVENESS_THRESHOLD` | `0.5` | Minimum "real" probability. Raise if photos still pass, lower if real staff are rejected |
+
+Works best on frontal, well-lit faces: side-profile frames of real people are often scored as spoof and skipped, and the next frontal frame records attendance. **Calibrate on site**: watch the worker log while staff walk in and while someone holds up a phone photo, then adjust the threshold.
+
+---
+
 ## ERP Sync Payload Schema
 
 ```json

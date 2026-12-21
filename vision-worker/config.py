@@ -27,3 +27,10 @@ POSTGRES_PORT = int(os.getenv("POSTGRES_PORT", "5432"))
 # Redis credentials
 REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+
+# Anti-spoofing: faces scored below this "real" probability are ignored (photo / phone replay).
+# Calibrate per camera: raise if photos still pass, lower if real staff get rejected.
+LIVENESS_ENABLED = _as_bool(os.getenv("LIVENESS_ENABLED", "true"), default=True)
+LIVENESS_THRESHOLD = float(os.getenv("LIVENESS_THRESHOLD", "0.5"))
+if not 0.0 < LIVENESS_THRESHOLD < 1.0:
+    raise RuntimeError("LIVENESS_THRESHOLD must be between 0 and 1")

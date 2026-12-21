@@ -14,6 +14,7 @@ from config import (
     CAMERA_SOURCE,
     CAMERA_ID,
     HEADLESS_MODE,
+    LIVENESS_ENABLED,
     POSTGRES_USER,
     POSTGRES_PASSWORD,
     POSTGRES_DB,
@@ -24,6 +25,8 @@ from config import (
 )
 from camera_stream import VideoStream
 from face_engine import detect_and_embed
+if LIVENESS_ENABLED:
+    from liveness import check_liveness
 from activity_engine import analyse_frame
 
 # ----------------------------------------------------------------------
@@ -129,6 +132,19 @@ def main_loop():
         for det in detections:
             emb = det["embedding"]
             bbox = det["bbox"]
+
+            # ---------- Anti-spoofing: photo / phone replay never reaches the gate ----------
+            if LIVENESS_ENABLED:
+                is_real, real_p = check_liveness(frame, bbox)
+                if not is_real:
+                    logging.warning(f"🛑 Spoof suspected (real_p={real_p:.2f}) – face ignored")
+                    if not HEADLESS_MODE:
+                        x1, y1, x2, y2 = bbox
+                        cv2.rectangle(frame, (x1, y1), (x2, y2), (255, 0, 255), 2)
+                        cv2.putText(frame, f"SPOOF {real_p:.2f}", (x1, y1 - 10),
+                                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 0, 255), 2)
+                    continue
+
             emp_id, emp_code, sim = fetch_best_match(pg_conn, emb)
 
             # Build face_matches list for activity engine
