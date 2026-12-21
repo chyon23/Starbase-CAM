@@ -22,6 +22,7 @@ export default function StaffEnrollment() {
   const [fullName, setFullName] = useState('')
   const [branch, setBranch] = useState<Branch>('Starbase Dhaka')
   const [photos, setPhotos] = useState<CapturedPhoto[]>([])
+  const [consent, setConsent] = useState(false)
   const [status, setStatus] = useState<{ type: 'success' | 'error'; msg: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [webcamActive, setWebcamActive] = useState(false)
@@ -114,12 +115,17 @@ export default function StaffEnrollment() {
       setStatus({ type: 'error', msg: 'ERP Code and Full Name are required.' })
       return
     }
+    if (!consent) {
+      setStatus({ type: 'error', msg: 'Confirm the employee has given consent before enrolling.' })
+      return
+    }
 
     setSubmitting(true)
     const fd = new FormData()
     fd.append('erp_emp_code', erpCode.trim())
     fd.append('full_name', fullName.trim())
     fd.append('branch_name', branch)
+    fd.append('consent', 'true')
     photos.forEach((p, i) => fd.append('photos', p.blob, `angle_${i + 1}.jpg`))
 
     try {
@@ -135,6 +141,7 @@ export default function StaffEnrollment() {
       setErpCode('')
       setFullName('')
       setPhotos([])
+      setConsent(false)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err)
       setStatus({ type: 'error', msg: `❌ Enrollment failed: ${msg}` })
@@ -294,6 +301,19 @@ export default function StaffEnrollment() {
             </div>
           )}
         </div>
+
+        <label className="flex items-start gap-3 text-sm text-gray-300">
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-blue-600"
+          />
+          <span>
+            The employee has given consent for their face photos to be stored and used for
+            attendance.
+          </span>
+        </label>
 
         {/* Status feedback */}
         {status && (

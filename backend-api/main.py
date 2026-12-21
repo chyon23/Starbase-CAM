@@ -18,6 +18,7 @@ employee delete require role=admin.
 import csv
 import io
 import logging
+import re
 import shutil
 from contextlib import asynccontextmanager
 from datetime import date
@@ -38,7 +39,7 @@ from pydantic import BaseModel
 
 from auth import COOKIE_NAME, TOKEN_TTL_SECONDS, make_token, read_token, verify_password
 from config import COOKIE_SECURE, INFERENCE_DEVICE
-from database import ensure_users_table, get_conn
+from database import ensure_schema, get_conn
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -110,7 +111,7 @@ def _get_search_clip():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _face_app, _search_clip
-    ensure_users_table()
+    ensure_schema()
     _face_app = _load_face_app()
     _search_clip = _get_search_clip()
     yield
@@ -232,6 +233,11 @@ def _decode_image(data: bytes) -> np.ndarray:
     return img
 
 
+def _delete_capture(path: str) -> None:
+    """Delete a snapshot by file name from data/flagged_captures (stored paths may predate a folder move)."""
+    (FLAGGED_DIR / Path(path).name).unlink(missing_ok=True)
+
+
 def _l2_norm(v: np.ndarray) -> np.ndarray:
     n = np.linalg.norm(v)
     return v / n if n > 0 else v
@@ -262,14 +268,23 @@ def healthz():
     return {"status": "ok", "db": True, "model": True, "inference_device": INFERENCE_DEVICE}
 
 
+ERP_CODE_RE = re.compile(r"[A-Za-z0-9_\- ]{1,50}")
+
+
 @app.post("/api/enroll")
 async def enroll(
     erp_emp_code: str = Form(...),
     full_name: str = Form(...),
     branch_name: str = Form(...),
+    consent: bool = Form(False),
     photos: list[UploadFile] = File(...),
 ):
     """Enroll an employee with 3–6 face photos."""
+    if not consent:
+        raise HTTPException(status_code=422, detail="Employee consent is required before storing face data.")
+    # The code becomes a folder name under data/enrolled_photos – block path traversal
+    if not ERP_CODE_RE.fullmatch(erp_emp_code):
+        raise HTTPException(status_code=422, detail="ERP code may only contain letters, digits, space, - and _ (max 50).")
     if not (3 <= len(photos) <= 6):
         raise HTTPException(status_code=422, detail="Provide between 3 and 6 photos.")
 
@@ -292,7 +307,7 @@ async def enroll(
                 detail=f"Photo {idx + 1} must contain exactly 1 face (found {len(faces)}).",
             )
         # Save raw JPEG for future re-indexing
-        dest = photo_dir / f"{idx + 1:02d}_{upload.filename or 'photo.jpg'}"
+        dest = photo_dir / f"{idx + 1:02d}_angle_{idx + 1}.jpg"
         dest.write_bytes(raw)
 
         emb = _l2_norm(faces[0].embedding.astype(np.float32))
@@ -306,11 +321,12 @@ async def enroll(
             # Upsert employee
             cur.execute(
                 """
-                INSERT INTO employees (erp_emp_code, full_name, branch_name)
-                VALUES (%s, %s, %s)
+                INSERT INTO employees (erp_emp_code, full_name, branch_name, consent_at)
+                VALUES (%s, %s, %s, NOW())
                 ON CONFLICT (erp_emp_code) DO UPDATE
                     SET full_name = EXCLUDED.full_name,
                         branch_name = EXCLUDED.branch_name,
+                        consent_at = NOW(),
                         is_active = TRUE
                 RETURNING id;
                 """,
@@ -393,9 +409,22 @@ def delete_employee(emp_id: int):
                 conn.close()
                 raise HTTPException(status_code=404, detail="Employee not found")
             erp_code, name = row[0], row[1]
+            # Their flagged face crops are biometric data too: remove rows now, files after commit
+            cur.execute(
+                "DELETE FROM flagged_reviews WHERE suggested_employee_id = %s RETURNING snapshot_path",
+                (emp_id,),
+            )
+            crop_paths = [r[0] for r in cur.fetchall()]
+            cur.execute(
+                "UPDATE activity_events SET detected_name = 'Deleted employee' WHERE employee_id = %s",
+                (emp_id,),
+            )
             cur.execute("DELETE FROM employees WHERE id = %s", (emp_id,))
         conn.commit()
         conn.close()
+
+        for p in crop_paths:
+            _delete_capture(p)
 
         # Delete photo folder
         emp_dir = ENROLLED_DIR / erp_code

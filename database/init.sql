@@ -17,6 +17,10 @@ CREATE TABLE IF NOT EXISTS employees (
 );
 
 
+-- When the employee gave consent to biometric processing (NULL = enrolled before consent tracking)
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS consent_at TIMESTAMPTZ;
+
+
 -- ── Table: dashboard_users (admin dashboard login) ─────────────────
 CREATE TABLE IF NOT EXISTS dashboard_users (
     id            SERIAL PRIMARY KEY,

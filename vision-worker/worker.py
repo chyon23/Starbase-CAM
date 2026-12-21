@@ -202,14 +202,12 @@ def main_loop():
 
             # Visual feedback when not headless
             if not HEADLESS_MODE:
-                label = (
-                    f"{emp_code} Match" if sim > 0.65 else (f"{emp_code} Review" if 0.45 <= sim <= 0.65 else "Unknown")
-                )
-                color = (
-                    (0, 255, 0) if label == "Match" else (
-                        (0, 255, 255) if label == "Review" else (0, 0, 255)
-                    )
-                )
+                if sim > 0.65:
+                    label, color = f"{emp_code} Match", (0, 255, 0)
+                elif sim >= 0.45:
+                    label, color = f"{emp_code} Review", (0, 255, 255)
+                else:
+                    label, color = "Unknown", (0, 0, 255)
                 x1, y1, x2, y2 = bbox
                 cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
                 cv2.putText(

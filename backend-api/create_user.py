@@ -10,7 +10,7 @@ import argparse
 import getpass
 
 from auth import ROLES, hash_password
-from database import ensure_users_table, get_conn
+from database import ensure_schema, get_conn
 
 parser = argparse.ArgumentParser()
 parser.add_argument("username")
@@ -23,7 +23,7 @@ if len(pw) < 10:
 if pw != getpass.getpass("Repeat password: "):
     raise SystemExit("Passwords do not match.")
 
-ensure_users_table()
+ensure_schema()
 conn = get_conn()
 with conn.cursor() as cur:
     cur.execute(

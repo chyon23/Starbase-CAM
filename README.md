@@ -241,6 +241,25 @@ The session is an HttpOnly cookie valid for 12 hours. The dashboard calls the AP
 
 ---
 
+## Privacy & Data Retention
+
+Face photos are sensitive biometric data (Bangladesh Personal Data Protection law).
+
+- **Consent:** enrollment is refused unless the admin ticks the consent box; the time is stored in `employees.consent_at` (NULL for staff enrolled before this existed — collect their consent and re-enroll).
+- **Deleting an employee** removes their embeddings, enrolled photos, flagged-review crops and review rows, and renames them to `Deleted employee` in activity history. **Their attendance punches are also deleted** (`ON DELETE CASCADE`) — export a report first if payroll still needs them.
+- **Retention:** `backend-api/cleanup.py` deletes resolved review crops, activity snapshots/rows and unreferenced files in `data/flagged_captures/` older than `RETENTION_DAYS` (default 30). Pending reviews, attendance and enrolled photos are never touched.
+  ```powershell
+  cd backend-api
+  ..\.venv\Scripts\python.exe cleanup.py --dry-run   # see what would go
+  ..\.venv\Scripts\python.exe cleanup.py             # delete
+  ```
+  Schedule it daily (run once in an admin PowerShell):
+  ```powershell
+  schtasks /Create /SC DAILY /ST 02:00 /TN "Starbase Retention" /TR "\"D:\Starbase CAM\.venv\Scripts\python.exe\" \"D:\Starbase CAM\backend-api\cleanup.py\""
+  ```
+
+---
+
 ## Useful Commands
 
 ```powershell

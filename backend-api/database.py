@@ -29,12 +29,11 @@ def get_conn():
 
 
 
-def ensure_users_table():
-    """Create dashboard_users on DBs initialised before login existed."""
+def ensure_schema():
+    """Apply database/init.sql (every statement is idempotent) so existing DBs get new tables/columns."""
     schema = (Path(__file__).resolve().parents[1] / "database" / "init.sql").read_text(encoding="utf-8")
-    start = schema.index("CREATE TABLE IF NOT EXISTS dashboard_users")
     conn = get_conn()
     with conn.cursor() as cur:
-        cur.execute(schema[start:schema.index(");", start) + 2])
+        cur.execute(schema)
     conn.commit()
     conn.close()

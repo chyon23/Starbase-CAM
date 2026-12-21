@@ -8,10 +8,10 @@ BACKEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "backen
 sys.path.insert(0, BACKEND); os.chdir(BACKEND)
 from fastapi.testclient import TestClient
 from auth import hash_password
-from database import ensure_users_table, get_conn
+from database import ensure_schema, get_conn
 import main
 
-ensure_users_table()
+ensure_schema()
 conn = get_conn(); cur = conn.cursor()
 for u, r in (("zz_test_admin", "admin"), ("zz_test_hr", "hr")):
     cur.execute("INSERT INTO dashboard_users (username,password_hash,role) VALUES (%s,%s,%s) ON CONFLICT (username) DO UPDATE SET password_hash=EXCLUDED.password_hash", (u, hash_password("correct-horse"), r))
