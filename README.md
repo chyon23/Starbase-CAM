@@ -33,6 +33,27 @@ starbase-vision-attendance/
 
 ---
 
+## Quick Start — Docker (recommended)
+
+Database, Redis, backend API and dashboard run in Docker and restart by themselves after a reboot, as long as Docker Desktop is set to start with Windows (Docker Desktop → Settings → General → *Start Docker Desktop when you sign in*).
+
+```powershell
+# Builds the images the first time (several minutes), then starts everything
+docker compose up -d --build
+```
+
+Or double-click `start_all.bat`. Then open http://localhost:5173.
+
+- The first backend start downloads the face and CLIP models (~600 MB) into Docker volumes, so allow a few minutes before the dashboard shows data. Watch progress with `docker compose logs -f backend`.
+- The vision worker still runs on Windows (`run_vision_worker.bat`), because Docker on Windows cannot open a USB/laptop webcam. It reaches the database and Redis on `localhost`.
+- Ports are bound to this PC only, and the backend has no host port (port 8000 stays free for a dev backend). To let HR open the dashboard from other PCs, change the dashboard port in `docker-compose.yml` to `"5173:80"`.
+- After pulling new code, rebuild with `docker compose up -d --build`.
+- Inside Docker, `localhost` in `ERP_WEBHOOK_URL` means the backend container itself; use the ERP server's real address (or `host.docker.internal` for a service on this PC).
+
+The manual setup below is still useful for development (hot reload).
+
+---
+
 ## (a) Local Laptop CPU + Webcam Demo — 4 Commands
 
 > **Runs entirely on CPU using the built-in webcam. No GPU required.**

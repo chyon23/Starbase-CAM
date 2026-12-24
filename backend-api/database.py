@@ -1,7 +1,7 @@
 """
 database.py – PostgreSQL connection helper with pgvector registered.
 """
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import psycopg2
 from pgvector.psycopg2 import register_vector
@@ -37,3 +37,9 @@ def ensure_schema():
         cur.execute(schema)
     conn.commit()
     conn.close()
+
+
+def snapshot_name(path: str) -> str:
+    """File name of a stored snapshot path. The worker on Windows stores D:\\...\\x.jpg, which
+    pathlib on Linux (Docker) would not split; PureWindowsPath splits on both \\ and /."""
+    return PureWindowsPath(path).name

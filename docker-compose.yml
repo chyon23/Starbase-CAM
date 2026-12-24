@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -23,7 +23,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -31,6 +31,36 @@ services:
       retries: 5
       start_period: 10s
 
+  backend:
+    build: ./backend-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      REDIS_HOST: redis
+      HF_HUB_DISABLE_SYMLINKS_WARNING: "1"
+    volumes:
+      - ./data:/data
+      - ./database:/database:ro
+      - insightface-models:/home/apiuser/.insightface
+      - hf-cache:/home/apiuser/.cache/huggingface
+    # No host port: the dashboard reaches it as http://backend:8000 inside Docker,
+    # and port 8000 on this PC stays free for a dev backend or other projects.
+    depends_on:
+      db:
+        condition: service_healthy
+
+  dashboard:
+    build: ./admin-dashboard
+    restart: unless-stopped
+    ports:
+      # Change to "5173:80" to let HR open the dashboard from other PCs on the LAN
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - backend
+
 volumes:
   pgdata:
+  insightface-models:
+  hf-cache:
 

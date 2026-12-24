@@ -33,6 +33,12 @@ try:
     assert c.get("/api/employees").status_code == 401
     c.post("/api/auth/login", json={"username": "zz_test_admin", "password": "correct-horse"})
     assert c.post("/api/employees/999999/deactivate").status_code == 404
+    cur.execute("UPDATE dashboard_users SET role='hr' WHERE username='zz_test_admin'"); conn.commit()
+    assert c.get("/api/employees").status_code == 401, "role change must end the old session"
+    cur.execute("UPDATE dashboard_users SET role='admin', is_active=FALSE WHERE username='zz_test_admin'"); conn.commit()
+    assert c.get("/api/employees").status_code == 401, "deactivated user kept access"
+    cur.execute("DELETE FROM dashboard_users WHERE username='zz_test_admin'"); conn.commit()
+    assert c.get("/api/employees").status_code == 401, "deleted user kept access"
     c.cookies.clear(); c.cookies.set("sb_session", "forged.abc")
     assert c.get("/api/employees").status_code == 401
     c2 = TestClient(main.app)

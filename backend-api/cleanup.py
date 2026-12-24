@@ -18,7 +18,7 @@ import os
 import time
 from pathlib import Path
 
-from database import get_conn
+from database import get_conn, snapshot_name
 
 FLAGGED_DIR = Path(__file__).resolve().parents[1] / "data" / "flagged_captures"
 RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "30"))
@@ -47,8 +47,8 @@ def run(dry_run: bool, days: int = RETENTION_DAYS) -> dict:
             activity = [r[0] for r in cur.fetchall()]
         # Names still in use after this run (dry run: excluding the rows that would go)
         cur.execute("SELECT snapshot_path FROM flagged_reviews UNION ALL SELECT snapshot_path FROM activity_events")
-        doomed = {Path(p).name for p in reviews + activity}
-        keep = {Path(r[0]).name for r in cur.fetchall()} - (doomed if dry_run else set())
+        doomed = {snapshot_name(p) for p in reviews + activity}
+        keep = {snapshot_name(r[0]) for r in cur.fetchall()} - (doomed if dry_run else set())
     if not dry_run:
         conn.commit()
     conn.close()

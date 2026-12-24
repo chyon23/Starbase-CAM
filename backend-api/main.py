@@ -34,12 +34,13 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from insightface.app import FaceAnalysis
 from pydantic import BaseModel
 
 from auth import COOKIE_NAME, TOKEN_TTL_SECONDS, make_token, read_token, verify_password
 from config import COOKIE_SECURE, INFERENCE_DEVICE
-from database import ensure_schema, get_conn
+from database import ensure_schema, get_conn, snapshot_name
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -143,13 +144,28 @@ def _is_admin_only(method: str, path: str) -> bool:
     return method == "POST" and (path == "/api/enroll" or path.startswith("/api/employees/"))
 
 
+def _session_user_valid(user: dict) -> bool:
+    """A signed cookie stays valid for 12h, so also require the account to still exist, be active
+    and have the same role; otherwise a removed user keeps access until the cookie expires."""
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM dashboard_users WHERE id = %s AND is_active = TRUE AND role = %s",
+                (user["uid"], user["role"]),
+            )
+            return cur.fetchone() is not None
+    finally:
+        conn.close()
+
+
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     path = request.url.path
     if request.method == "OPTIONS" or path in PUBLIC_PATHS:
         return await call_next(request)
     user = read_token(request.cookies.get(COOKIE_NAME))
-    if user is None:
+    if user is None or not await run_in_threadpool(_session_user_valid, user):
         return JSONResponse({"detail": "Not logged in"}, status_code=401)
     if _is_admin_only(request.method, path) and user["role"] != "admin":
         return JSONResponse({"detail": "Admin only"}, status_code=403)
@@ -233,7 +249,7 @@ def _decode_image(data: bytes) -> np.ndarray:
 
 def _delete_capture(path: str) -> None:
     """Delete a snapshot by file name from data/flagged_captures (stored paths may predate a folder move)."""
-    (FLAGGED_DIR / Path(path).name).unlink(missing_ok=True)
+    (FLAGGED_DIR / snapshot_name(path)).unlink(missing_ok=True)
 
 
 def _l2_norm(v: np.ndarray) -> np.ndarray:
@@ -512,7 +528,7 @@ def reviews_pending():
     for r in rows:
         row = dict(zip(cols, r))
         # Build a usable snapshot URL from the filename
-        snap = Path(row["snapshot_path"]).name if row["snapshot_path"] else None
+        snap = snapshot_name(row["snapshot_path"]) if row["snapshot_path"] else None
         row["snapshot_url"] = f"/snapshots/{snap}" if snap else None
         for k, v in row.items():
             if hasattr(v, "isoformat"):
@@ -723,7 +739,7 @@ def search_activity(q: str, limit: int = 24):
     result = []
     for r in rows:
         row = dict(zip(cols, r))
-        snap = Path(row["snapshot_path"]).name if row.get("snapshot_path") else None
+        snap = snapshot_name(row["snapshot_path"]) if row.get("snapshot_path") else None
         row["snapshot_url"] = f"/snapshots/{snap}" if snap else None
         for k, v in row.items():
             if hasattr(v, "isoformat"):
@@ -763,7 +779,7 @@ def activity_live(limit: int = 50):
     result = []
     for r in rows:
         row = dict(zip(cols, r))
-        snap = Path(row["snapshot_path"]).name if row.get("snapshot_path") else None
+        snap = snapshot_name(row["snapshot_path"]) if row.get("snapshot_path") else None
         row["snapshot_url"] = f"/snapshots/{snap}" if snap else None
         for k, v in row.items():
             if hasattr(v, "isoformat"):
