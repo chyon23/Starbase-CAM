@@ -222,7 +222,7 @@ Every API route (and the `/snapshots`, `/enrolled-photos` images) needs a login,
 
 | Role | Can do |
 |------|--------|
-| `admin` | Everything, including enrolling and deleting staff |
+| `admin` | Everything, including enrolling and deactivating staff |
 | `hr` | View attendance, reports, AI search; approve/reject flagged reviews |
 
 **Setup (once):**
@@ -246,7 +246,7 @@ The session is an HttpOnly cookie valid for 12 hours. The dashboard calls the AP
 Face photos are sensitive biometric data (Bangladesh Personal Data Protection law).
 
 - **Consent:** enrollment is refused unless the admin ticks the consent box; the time is stored in `employees.consent_at` (NULL for staff enrolled before this existed — collect their consent and re-enroll).
-- **Deleting an employee** removes their embeddings, enrolled photos, flagged-review crops and review rows, and renames them to `Deleted employee` in activity history. **Their attendance punches are also deleted** (`ON DELETE CASCADE`) — export a report first if payroll still needs them.
+- **Deactivating an employee** (there is no delete) erases their embeddings, enrolled photos and flagged-review crops/rows, and renames them to `Former employee` in activity history. Their name, ERP code and attendance punches stay for payroll. It is refused while they have pending reviews. Activity snapshots stay until the retention cleanup. Enroll them again to reactivate.
 - **Retention:** `backend-api/cleanup.py` deletes resolved review crops, activity snapshots/rows and unreferenced files in `data/flagged_captures/` older than `RETENTION_DAYS` (default 30). Pending reviews, attendance and enrolled photos are never touched.
   ```powershell
   cd backend-api

@@ -12,7 +12,7 @@ Endpoints:
   POST /api/auth/login | /logout, GET /api/auth/me – dashboard session (cookie)
 
 All routes except /healthz and login/logout require a session; enroll and
-employee delete require role=admin.
+employee deactivation require role=admin.
 """
 
 import csv
@@ -140,9 +140,7 @@ PUBLIC_PATHS = {"/healthz", "/api/auth/login", "/api/auth/logout"}
 
 
 def _is_admin_only(method: str, path: str) -> bool:
-    return (method == "POST" and path == "/api/enroll") or (
-        method == "DELETE" and path.startswith("/api/employees/")
-    )
+    return method == "POST" and (path == "/api/enroll" or path.startswith("/api/employees/"))
 
 
 @app.middleware("http")
@@ -360,7 +358,7 @@ async def enroll(
 
 @app.get("/api/employees")
 def list_employees():
-    """List all active employees with their embedding counts and photo previews."""
+    """List all employees (active and inactive) with their embedding counts and photo previews."""
     try:
         conn = get_conn()
         with conn.cursor() as cur:
@@ -397,9 +395,9 @@ def list_employees():
     return result
 
 
-@app.delete("/api/employees/{emp_id}")
-def delete_employee(emp_id: int):
-    """Delete an employee, their face embeddings, and enrolled photo files."""
+@app.post("/api/employees/{emp_id}/deactivate")
+def deactivate_employee(emp_id: int):
+    """Mark an employee inactive and erase their face data; the row and attendance history stay for payroll."""
     try:
         conn = get_conn()
         with conn.cursor() as cur:
@@ -409,6 +407,18 @@ def delete_employee(emp_id: int):
                 conn.close()
                 raise HTTPException(status_code=404, detail="Employee not found")
             erp_code, name = row[0], row[1]
+            # A pending review may still become a punch, so HR must decide before its crop is erased
+            cur.execute(
+                "SELECT count(*) FROM flagged_reviews WHERE suggested_employee_id = %s AND status = 'pending'",
+                (emp_id,),
+            )
+            pending = cur.fetchone()[0]
+            if pending:
+                conn.close()
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{pending} pending review(s) for {name}. Resolve them in Flagged Reviews first.",
+                )
             # Their flagged face crops are biometric data too: remove rows now, files after commit
             cur.execute(
                 "DELETE FROM flagged_reviews WHERE suggested_employee_id = %s RETURNING snapshot_path",
@@ -416,10 +426,11 @@ def delete_employee(emp_id: int):
             )
             crop_paths = [r[0] for r in cur.fetchall()]
             cur.execute(
-                "UPDATE activity_events SET detected_name = 'Deleted employee' WHERE employee_id = %s",
+                "UPDATE activity_events SET detected_name = 'Former employee', employee_id = NULL WHERE employee_id = %s",
                 (emp_id,),
             )
-            cur.execute("DELETE FROM employees WHERE id = %s", (emp_id,))
+            cur.execute("DELETE FROM face_embeddings WHERE employee_id = %s", (emp_id,))
+            cur.execute("UPDATE employees SET is_active = FALSE WHERE id = %s", (emp_id,))
         conn.commit()
         conn.close()
 
@@ -431,12 +442,12 @@ def delete_employee(emp_id: int):
         if emp_dir.exists():
             shutil.rmtree(emp_dir, ignore_errors=True)
 
-        logging.info(f"Deleted employee {erp_code} ({name})")
-        return {"status": "ok", "deleted_id": emp_id, "deleted_name": name}
+        logging.info(f"Deactivated employee {erp_code} ({name})")
+        return {"status": "ok", "deactivated_id": emp_id, "deactivated_name": name}
     except HTTPException:
         raise
     except Exception as exc:
-        logging.error(f"delete_employee error: {exc}")
+        logging.error(f"deactivate_employee error: {exc}")
         raise HTTPException(status_code=500, detail="Database error.")
 
 

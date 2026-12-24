@@ -17,7 +17,7 @@ export default function EnrolledStaff({ onGoToEnroll, isAdmin }: EnrolledStaffPr
   const [search, setSearch] = useState('')
   const [branchFilter, setBranchFilter] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [deactivatingId, setDeactivatingId] = useState<number | null>(null)
 
   const fetchEmployees = useCallback(async () => {
     setLoading(true)
@@ -38,19 +38,22 @@ export default function EnrolledStaff({ onGoToEnroll, isAdmin }: EnrolledStaffPr
     fetchEmployees()
   }, [fetchEmployees])
 
-  const handleDelete = async (emp: Employee) => {
-    if (!confirm(`Are you sure you want to delete ${emp.full_name} (${emp.erp_emp_code})? This will delete all face embeddings.`)) {
+  const handleDeactivate = async (emp: Employee) => {
+    if (!confirm(`Deactivate ${emp.full_name} (${emp.erp_emp_code})? Their face data and photos will be permanently erased. Attendance history is kept. To bring them back, enroll them again.`)) {
       return
     }
-    setDeletingId(emp.id)
+    setDeactivatingId(emp.id)
     try {
-      const res = await fetch(`${API}/api/employees/${emp.id}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error(`Delete failed (${res.status})`)
-      setEmployees(prev => prev.filter(e => e.id !== emp.id))
+      const res = await fetch(`${API}/api/employees/${emp.id}/deactivate`, { method: 'POST' })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        throw new Error(body.detail ?? `Server returned ${res.status}`)
+      }
+      await fetchEmployees()
     } catch (err) {
-      alert(`Could not delete: ${err}`)
+      alert(`Could not deactivate: ${err instanceof Error ? err.message : err}`)
     } finally {
-      setDeletingId(null)
+      setDeactivatingId(null)
     }
   }
 
@@ -192,9 +195,9 @@ export default function EnrolledStaff({ onGoToEnroll, isAdmin }: EnrolledStaffPr
                       <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-blue-900/40 text-blue-300 border border-blue-800 truncate">
                         {emp.erp_emp_code}
                       </span>
-                      <span className="text-xs text-green-400 font-medium flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
-                        Active
+                      <span className={`text-xs font-medium flex items-center gap-1 ${emp.is_active ? 'text-green-400' : 'text-gray-400'}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${emp.is_active ? 'bg-green-400' : 'bg-gray-500'}`} />
+                        {emp.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </div>
                     <h3 className="text-base font-bold text-white truncate mt-1 group-hover:text-blue-400 transition-colors">
@@ -216,8 +219,8 @@ export default function EnrolledStaff({ onGoToEnroll, isAdmin }: EnrolledStaffPr
                   </div>
                   <div className="bg-gray-800/50 rounded-lg p-2 text-center">
                     <p className="text-[10px] text-gray-500 uppercase tracking-wider">Detection Mode</p>
-                    <p className="text-sm font-semibold text-green-400 mt-0.5">
-                      High Accuracy
+                    <p className={`text-sm font-semibold mt-0.5 ${emp.is_active ? 'text-green-400' : 'text-gray-400'}`}>
+                      {emp.is_active ? 'High Accuracy' : 'Off'}
                     </p>
                   </div>
                 </div>
@@ -228,13 +231,13 @@ export default function EnrolledStaff({ onGoToEnroll, isAdmin }: EnrolledStaffPr
                 <span className="text-[11px] text-gray-500">
                   ID #{emp.id}
                 </span>
-                {isAdmin && <button
-                  onClick={() => handleDelete(emp)}
-                  disabled={deletingId === emp.id}
+                {isAdmin && emp.is_active && <button
+                  onClick={() => handleDeactivate(emp)}
+                  disabled={deactivatingId === emp.id}
                   className="text-xs text-red-400 hover:text-red-300 hover:bg-red-950/40 px-2.5 py-1 rounded transition-colors disabled:opacity-50"
-                  title="Remove employee from face database"
+                  title="Erase face data, keep attendance history"
                 >
-                  {deletingId === emp.id ? 'Deleting...' : '🗑️ Delete'}
+                  {deactivatingId === emp.id ? 'Deactivating...' : 'Deactivate'}
                 </button>}
               </div>
             </div>

@@ -27,12 +27,12 @@ try:
     assert "httponly" in r.headers["set-cookie"].lower()
     assert c.get("/api/auth/me").json() == {"username": "zz_test_hr", "role": "hr"}
     r = c.get("/api/employees"); assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
-    assert c.delete("/api/employees/999999").status_code == 403
+    assert c.post("/api/employees/999999/deactivate").status_code == 403
     assert c.post("/api/enroll").status_code == 403
     c.post("/api/auth/logout"); c.cookies.clear()
     assert c.get("/api/employees").status_code == 401
     c.post("/api/auth/login", json={"username": "zz_test_admin", "password": "correct-horse"})
-    assert c.delete("/api/employees/999999").status_code != 403
+    assert c.post("/api/employees/999999/deactivate").status_code == 404
     c.cookies.clear(); c.cookies.set("sb_session", "forged.abc")
     assert c.get("/api/employees").status_code == 401
     c2 = TestClient(main.app)
